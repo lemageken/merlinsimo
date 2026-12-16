@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const siteDir = 'd:/ANTIGRAVITY/projets/site-genie/site';
+const siteDir = path.join(__dirname, '..', 'site');
 
 function getFiles(dir, exts = ['.html']) {
   let res = [];

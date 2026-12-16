@@ -9,6 +9,8 @@ desktop.ini
 node_modules/
 .npm/
 .netlify/
+.wrangler/
+.dev.vars
 
 # Journaux et logs
 *.log

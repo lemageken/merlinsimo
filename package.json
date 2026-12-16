@@ -1,0 +1,15 @@
+{
+  "name": "merlinsimo-platform",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Merlin SIMO — L'Intelligence en Action (Cloudflare Workers + R2 + Supabase)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "r2:create": "wrangler r2 bucket create merlinsimo-media",
+    "verify:links": "node scripts/verify_links.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
