@@ -6,18 +6,9 @@
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/*",
-      "/media/*"
-    ]
+    "not_found_handling": "404-page",
+    "run_worker_first": true
   },
-  // Activer après avoir activé R2 dans le tableau de bord Cloudflare :
-  // "r2_buckets": [
-  //   {
-  //     "binding": "MEDIA_BUCKET",
-  //     "bucket_name": "merlinsimo-media"
-  //   }
-  // ],
   "vars": {
     "SITE_NAME": "Merlin SIMO — L'Intelligence en Action",
     "SUPABASE_URL": "https://zyklozvpzxknlosuhxdi.supabase.co"

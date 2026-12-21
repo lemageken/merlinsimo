@@ -1,14 +1,30 @@
 /**
- * Cloudflare Worker — Merlin SIMO (Static Assets + R2 Media + Supabase API)
- * Replaces Netlify hosting & netlify.toml headers with Edge performance.
+ * Cloudflare Worker — Merlin SIMO (Static Assets + HTTPS Enforcement + Security Headers + Anti-Spam API)
  */
 
 const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Frame-Options': 'DENY',
-  'X-XSS-Protection': '1; mode=block',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'X-XSS-Protection': '1; mode=block',
 };
+
+// Anti-spam sliding-window rate limiter per IP (in-memory per isolate)
+const ipHits = new Map();
+function isRateLimited(ip, bucket, maxPerMinute) {
+  const now = Date.now();
+  const key = `${bucket}:${ip}`;
+  const entry = ipHits.get(key);
+  if (!entry || now > entry.resetAt) {
+    ipHits.set(key, { count: 1, resetAt: now + 60_000 });
+    if (ipHits.size > 5000) ipHits.clear();
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > maxPerMinute;
+}
 
 function withSecurityHeaders(response, extraHeaders = {}) {
   const headers = new Headers(response.headers);
@@ -56,18 +72,18 @@ async function callSupabase(env, path, options = {}) {
   });
 }
 
-async function handleMediaR2(request, env, pathname) {
+async function handleMediaR2(env, pathname) {
   if (!env.MEDIA_BUCKET) {
-    return new Response('R2 bucket binding not configured', { status: 500 });
+    return new Response('R2 bucket binding not configured', { status: 404, headers: SECURITY_HEADERS });
   }
   const key = pathname.replace(/^\/media\//, '');
   if (!key) {
-    return new Response('Not Found', { status: 404 });
+    return new Response('Not Found', { status: 404, headers: SECURITY_HEADERS });
   }
 
   const object = await env.MEDIA_BUCKET.get(key);
   if (!object) {
-    return new Response('Media Not Found', { status: 404 });
+    return new Response('Media Not Found', { status: 404, headers: SECURITY_HEADERS });
   }
 
   const headers = new Headers();
@@ -83,11 +99,13 @@ async function handleMediaR2(request, env, pathname) {
 
 async function handleApi(request, env, url) {
   const path = url.pathname;
+  const clientIp = request.headers.get('cf-connecting-ip') || 'unknown';
 
   if (path === '/api/health' && request.method === 'GET') {
     return jsonResponse({
       status: 'ok',
       platform: 'Cloudflare Workers',
+      https_enforced: true,
       r2_bound: Boolean(env.MEDIA_BUCKET),
       supabase_configured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
       timestamp: new Date().toISOString(),
@@ -95,17 +113,25 @@ async function handleApi(request, env, url) {
   }
 
   if (path === '/api/newsletter' && request.method === 'POST') {
+    if (isRateLimited(clientIp, 'newsletter', 6)) {
+      return jsonResponse({ error: 'Trop de tentatives. Réessayez dans une minute.' }, 429);
+    }
     let body;
     try {
       body = await request.json();
     } catch {
-      return jsonResponse({ error: 'Invalid JSON payload' }, 400);
+      return jsonResponse({ error: 'Format JSON invalide.' }, 400);
     }
 
-    const email = (body.email || '').trim().toLowerCase();
-    const interest = (body.interest || 'general').trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return jsonResponse({ error: 'Adresse email invalide.' }, 400);
+    // Honeypot anti-spam : les robots remplissent ce champ caché
+    if (body.website_url && String(body.website_url).trim() !== '') {
+      return jsonResponse({ ok: true, message: 'Inscription enregistrée.' }, 201);
+    }
+
+    const email = String(body.email || '').trim().toLowerCase();
+    const interest = String(body.interest || 'general').trim().slice(0, 50);
+    if (!email || email.length > 180 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return jsonResponse({ error: 'Veuillez saisir une adresse e-mail valide.' }, 400);
     }
 
     const res = await callSupabase(env, 'newsletter_subscribers', {
@@ -117,24 +143,35 @@ async function handleApi(request, env, url) {
     if (!res.ok) {
       return jsonResponse({ error: 'Erreur lors de l’inscription.' }, 502);
     }
-    return jsonResponse({ ok: true, message: 'Inscription enregistrée avec succès.' }, 201);
+    return jsonResponse({ ok: true, message: 'Merci ! Votre inscription est confirmée.' }, 201);
   }
 
   if (path === '/api/contact' && request.method === 'POST') {
+    if (isRateLimited(clientIp, 'contact', 5)) {
+      return jsonResponse({ error: 'Trop de messages envoyés. Patientez une minute.' }, 429);
+    }
     let body;
     try {
       body = await request.json();
     } catch {
-      return jsonResponse({ error: 'Invalid JSON payload' }, 400);
+      return jsonResponse({ error: 'Format JSON invalide.' }, 400);
     }
 
-    const name = (body.name || '').trim();
-    const email = (body.email || '').trim().toLowerCase();
-    const subject = (body.subject || 'Contact site').trim();
-    const message = (body.message || '').trim();
+    // Honeypot anti-spam
+    if (body.website_url && String(body.website_url).trim() !== '') {
+      return jsonResponse({ ok: true, message: 'Message envoyé.' }, 201);
+    }
 
-    if (!name || !email || !message) {
-      return jsonResponse({ error: 'Nom, email et message sont requis.' }, 400);
+    const name = String(body.name || '').trim().slice(0, 100);
+    const email = String(body.email || '').trim().toLowerCase().slice(0, 180);
+    const subject = String(body.subject || 'Contact site').trim().slice(0, 140);
+    const message = String(body.message || '').trim().slice(0, 3000);
+
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || message.length < 10) {
+      return jsonResponse(
+        { error: 'Veuillez renseigner un nom (2+ car.), un e-mail valide et un message (10+ car.).' },
+        400
+      );
     }
 
     const res = await callSupabase(env, 'contact_messages', {
@@ -146,10 +183,13 @@ async function handleApi(request, env, url) {
     if (!res.ok) {
       return jsonResponse({ error: 'Erreur lors de l’envoi du message.' }, 502);
     }
-    return jsonResponse({ ok: true, message: 'Message envoyé avec succès.' }, 201);
+    return jsonResponse({ ok: true, message: 'Votre message a bien été transmis à Merlin SIMO.' }, 201);
   }
 
   if (path === '/api/views' && request.method === 'POST') {
+    if (isRateLimited(clientIp, 'views', 60)) {
+      return jsonResponse({ error: 'Limite atteinte.' }, 429);
+    }
     let body;
     try {
       body = await request.json();
@@ -157,9 +197,9 @@ async function handleApi(request, env, url) {
       return jsonResponse({ error: 'Invalid JSON payload' }, 400);
     }
 
-    const slug = (body.slug || '').trim();
-    if (!slug) {
-      return jsonResponse({ error: 'Slug requis.' }, 400);
+    const slug = String(body.slug || '').trim().slice(0, 160);
+    if (!slug || !/^[a-zA-Z0-9/_-]+$/.test(slug)) {
+      return jsonResponse({ error: 'Slug invalide.' }, 400);
     }
 
     const res = await callSupabase(env, 'rpc/increment_article_view', {
@@ -181,12 +221,26 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // 1. Forcer HTTPS (Redirection permanente 301)
+    const forwardedProto = request.headers.get('x-forwarded-proto');
+    if (url.protocol === 'http:' || forwardedProto === 'http') {
+      url.protocol = 'https:';
+      return Response.redirect(url.toString(), 301);
+    }
+
+    // 2. Bloquer tout accès résiduel à des dossiers techniques
+    if (url.pathname.startsWith('/scripts/')) {
+      const notFoundReq = new Request(new URL('/404.html', url.origin), request);
+      const nfRes = await env.ASSETS.fetch(notFoundReq);
+      return withSecurityHeaders(new Response(nfRes.body, { status: 404, headers: nfRes.headers }));
+    }
+
     if (url.pathname.startsWith('/api/')) {
       return handleApi(request, env, url);
     }
 
     if (url.pathname.startsWith('/media/')) {
-      return handleMediaR2(request, env, url.pathname);
+      return handleMediaR2(env, url.pathname);
     }
 
     const assetResponse = await env.ASSETS.fetch(request);
@@ -195,7 +249,15 @@ export default {
     if (url.pathname.startsWith('/css/') || url.pathname.startsWith('/js/')) {
       extraHeaders['Cache-Control'] = 'public, max-age=604800, stale-while-revalidate=86400';
     } else if (url.pathname.startsWith('/images/')) {
-      extraHeaders['Cache-Control'] = 'public, max-age=86400, stale-while-revalidate=604800';
+      extraHeaders['Cache-Control'] = 'public, max-age=604800, stale-while-revalidate=86400';
+    }
+
+    if (assetResponse.status === 404) {
+      const notFoundReq = new Request(new URL('/404.html', url.origin), request);
+      const nfRes = await env.ASSETS.fetch(notFoundReq);
+      if (nfRes.ok) {
+        return withSecurityHeaders(new Response(nfRes.body, { status: 404, headers: nfRes.headers }));
+      }
     }
 
     return withSecurityHeaders(assetResponse, extraHeaders);

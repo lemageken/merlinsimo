@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
-Sitemap: https://merlinsimo.com/sitemap.xml
+Sitemap: https://www.merlinsimo.workers.dev/sitemap.xml

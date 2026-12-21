@@ -7,14 +7,14 @@
     <meta name="description" content="Contactez directement Merlin SIMO via WhatsApp au +237 683911717 pour toute question, commande de ressources ou proposition de collaboration.">
     
         <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-    <link rel="canonical" href="https://merlinsimo.com/contact.html">
+    <link rel="canonical" href="https://www.merlinsimo.workers.dev/contact.html">
     
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Merlin SIMO — L'Atelier de l'Esprit">
-    <meta property="og:url" content="https://merlinsimo.com/contact.html">
+    <meta property="og:url" content="https://www.merlinsimo.workers.dev/contact.html">
     <meta property="og:title" content="Contact Direct — Merlin SIMO | L'Atelier de l'Esprit">
     <meta property="og:description" content="Contactez directement Merlin SIMO via WhatsApp au +237 683 911 717 ou par email à merlinsimo2.0@gmail.com pour tout échange ou collaboration.">
-    <meta property="og:image" content="https://merlinsimo.com/images/og-image.jpg">
+    <meta property="og:image" content="https://www.merlinsimo.workers.dev/images/og-image.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Contact Merlin SIMO">
@@ -23,7 +23,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Contactez Merlin SIMO">
     <meta name="twitter:description" content="Canaux directs : WhatsApp officiel (+237 683 911 717) et email (merlinsimo2.0@gmail.com).">
-    <meta name="twitter:image" content="https://merlinsimo.com/images/og-image.jpg">
+    <meta name="twitter:image" content="https://www.merlinsimo.workers.dev/images/og-image.jpg">
 
     <!-- Favicons & App Icons (Google Search Certified) -->
     <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -40,13 +40,13 @@
       "@context": "https://schema.org",
       "@type": "ContactPage",
       "name": "Contact — Merlin SIMO",
-      "url": "https://merlinsimo.com/contact.html",
+      "url": "https://www.merlinsimo.workers.dev/contact.html",
       "mainEntity": {
         "@type": "Person",
         "name": "Merlin SIMO",
         "email": "merlinsimo2.0@gmail.com",
         "telephone": "+237683911717",
-        "image": "https://merlinsimo.com/images/merlin-simo-portrait.jpg"
+        "image": "https://www.merlinsimo.workers.dev/images/merlin-simo-portrait.jpg"
       }
     }
     </script>
@@ -57,7 +57,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;1,400&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
     
     <!-- CSS -->
-    <link rel="stylesheet" href="css/style.css?v=18.0">
+    <link rel="stylesheet" href="css/style.css?v=19.0">
 </head>
 <body>
     <div class="reading-progress" id="readingProgress"></div>
@@ -137,15 +137,41 @@
                     </div>
                 </div>
 
-                <!-- Pourquoi pas de formulaire ? -->
-                <div class="sidebar__block" style="margin-top: var(--space-2xl); padding: var(--space-xl); background: var(--off-white); border-color: var(--border);">
-                    <h3 style="font-size: var(--fs-md); margin-bottom: var(--space-sm); color: var(--text-dark);">Pourquoi n'y a-t-il pas de formulaire de contact sur ce site ?</h3>
-                    <p style="color: var(--text-medium); font-size: var(--fs-sm); line-height: 1.7; margin-bottom: var(--space-sm);">
-                        Les formulaires traditionnels finissent souvent dans des dossiers de spam ou créent des délais de réponse artificiels. En optant pour une liaison directe par messagerie instantanée, chaque message est reçu immédiatement et traité avec la considération qu'il mérite.
+                <!-- Formulaire de Message Direct sécurisé & Anti-Spam -->
+                <div class="contact-box" style="margin-top: var(--space-2xl); background: var(--bg-card); border-radius: var(--radius-xl); border: 1.5px solid var(--border); padding: var(--space-2xl); box-shadow: var(--shadow-sm);">
+                    <h2 style="font-size: var(--fs-xl); margin-bottom: var(--space-xs); color: var(--text-dark);">Formulaire de Message Rapide</h2>
+                    <p style="color: var(--text-medium); font-size: var(--fs-sm); margin-bottom: var(--space-lg); line-height: 1.6;">
+                        Vous préférez nous écrire directement depuis cette page ? Remplissez ce formulaire sécurisé (pour une réponse immédiate, privilégiez WhatsApp ci-dessus).
                     </p>
-                    <p style="color: var(--text-medium); font-size: var(--fs-sm); line-height: 1.7;">
-                        Vous avez l'assurance d'échanger en direct avec <strong>Merlin SIMO</strong>, qu'il s'agisse d'un retour de lecture, d'une question sur un protocole ou d'un projet de conception de produit digital.
-                    </p>
+                    <form data-ms-form="contact" novalidate style="display: grid; gap: var(--space-md); text-align: left;">
+                        <!-- Honeypot anti-spam invisible pour les humains -->
+                        <div style="position: absolute; left: -9999px; opacity: 0; pointer-events: none;" aria-hidden="true">
+                            <label for="website_url">Ne pas remplir</label>
+                            <input type="text" id="website_url" name="website_url" tabindex="-1" autocomplete="off">
+                        </div>
+                        <div>
+                            <label for="contact_name" style="display: block; font-size: var(--fs-xs); font-weight: 700; margin-bottom: 0.35rem; color: var(--text-dark);">Votre nom complet *</label>
+                            <input type="text" id="contact_name" name="name" required minlength="2" maxlength="100" placeholder="Ex. Marie Ngono" style="width: 100%; padding: 0.75rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); font-size: var(--fs-base);">
+                        </div>
+                        <div>
+                            <label for="contact_email" style="display: block; font-size: var(--fs-xs); font-weight: 700; margin-bottom: 0.35rem; color: var(--text-dark);">Votre adresse e-mail *</label>
+                            <input type="email" id="contact_email" name="email" required maxlength="180" placeholder="vous@exemple.com" style="width: 100%; padding: 0.75rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); font-size: var(--fs-base);">
+                        </div>
+                        <div>
+                            <label for="contact_subject" style="display: block; font-size: var(--fs-xs); font-weight: 700; margin-bottom: 0.35rem; color: var(--text-dark);">Sujet</label>
+                            <input type="text" id="contact_subject" name="subject" maxlength="140" placeholder="Question programme, partenariat, conférence..." style="width: 100%; padding: 0.75rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); font-size: var(--fs-base);">
+                        </div>
+                        <div>
+                            <label for="contact_message" style="display: block; font-size: var(--fs-xs); font-weight: 700; margin-bottom: 0.35rem; color: var(--text-dark);">Votre message *</label>
+                            <textarea id="contact_message" name="message" required minlength="10" maxlength="3000" rows="4" placeholder="Décrivez votre besoin en quelques lignes..." style="width: 100%; padding: 0.75rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border); font-size: var(--fs-base); font-family: inherit;"></textarea>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn--primary" style="width: 100%; justify-content: center;">
+                                Envoyer mon message sécurisé →
+                            </button>
+                        </div>
+                        <p data-ms-status role="status" aria-live="polite" style="margin: 0; font-size: var(--fs-sm); font-weight: 600;"></p>
+                    </form>
                 </div>
 
             </div>
@@ -241,10 +267,12 @@
             </div>
             <div class="footer__bottom">
                 <p>© 2026 Merlin SIMO. Tous droits réservés.</p>
+            
+                <p style="margin-top:0.35rem;font-size:0.82rem;"><a href="politique-confidentialite.html" style="text-decoration:underline;">Politique de confidentialité</a> · <a href="conditions-generales.html" style="text-decoration:underline;">Conditions générales</a> · <a href="#" data-open-cookies style="text-decoration:underline;">Cookies</a></p>
             </div>
         </div>
     </footer>
 
-    <script src="js/main.js?v=18.0"></script>
+    <script src="js/main.js?v=19.0"></script>
 </body>
 </html>

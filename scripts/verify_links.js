@@ -30,7 +30,9 @@ for (const file of htmlFiles) {
     if (relPath.startsWith('http') || relPath.startsWith('mailto:') || relPath.startsWith('tel:') || relPath.startsWith('javascript:')) continue;
     
     const relClean = relPath.split('?')[0];
-    const targetPath = path.resolve(dir, relClean);
+    const targetPath = relClean.startsWith('/')
+      ? path.join(siteDir, relClean.slice(1))
+      : path.resolve(dir, relClean);
     if (!fs.existsSync(targetPath)) {
       console.error(`Broken link in ${path.relative(siteDir, file)}: ${relPath} -> ${targetPath}`);
       errors++;

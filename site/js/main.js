@@ -398,6 +398,140 @@
   }
 
   /* --------------------------------------------------------------------------
+     11. COOKIE CONSENT BANNER & PRIVACY-FIRST AUDIENCE MEASUREMENT
+     -------------------------------------------------------------------------- */
+  var CONSENT_KEY = 'ms_cookie_consent_v1';
+
+  function recordPageViewIfAllowed() {
+    try {
+      if (localStorage.getItem(CONSENT_KEY) !== 'all') return;
+      var rawPath = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '') || 'accueil';
+      var slug = rawPath.replace(/\.html$/i, '').replace(/[^a-zA-Z0-9/_-]/g, '-').slice(0, 150);
+      var seenKey = 'ms_viewed_' + slug;
+      if (sessionStorage.getItem(seenKey)) return;
+      sessionStorage.setItem(seenKey, '1');
+      fetch('/api/views', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: slug }),
+        keepalive: true
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function renderCookieBanner() {
+    if (document.getElementById('msCookieBanner')) return;
+    var banner = document.createElement('div');
+    banner.id = 'msCookieBanner';
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-label', 'Préférences de confidentialité et cookies');
+    banner.style.cssText = 'position:fixed;bottom:16px;left:16px;right:16px;max-width:720px;margin:0 auto;z-index:9999;background:#0f172a;color:#f8fafc;padding:16px 20px;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.14);font-size:14px;line-height:1.55;';
+    banner.innerHTML =
+      '<div style="display:flex;flex-direction:column;gap:12px;">' +
+      '<p style="margin:0;color:#e2e8f0;">Nous utilisons des cookies essentiels au bon fonctionnement du site et, avec votre accord, une mesure d\u2019audience interne anonyme sans pistage publicitaire. <a href="/politique-confidentialite.html" style="color:#fbbf24;text-decoration:underline;font-weight:600;">Politique de confidentialit\u00e9</a>.</p>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;">' +
+      '<button type="button" id="msCookieEssential" style="background:transparent;color:#f8fafc;border:1px solid #64748b;padding:8px 14px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px;">Essentiels uniquement</button>' +
+      '<button type="button" id="msCookieAccept" style="background:#fbbf24;color:#0f172a;border:none;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;">Accepter</button>' +
+      '</div></div>';
+    document.body.appendChild(banner);
+
+    document.getElementById('msCookieAccept').addEventListener('click', function () {
+      try { localStorage.setItem(CONSENT_KEY, 'all'); } catch (e) {}
+      banner.remove();
+      recordPageViewIfAllowed();
+    });
+    document.getElementById('msCookieEssential').addEventListener('click', function () {
+      try { localStorage.setItem(CONSENT_KEY, 'essential'); } catch (e) {}
+      banner.remove();
+    });
+  }
+
+  function initCookieConsent() {
+    var saved = null;
+    try { saved = localStorage.getItem(CONSENT_KEY); } catch (e) {}
+    if (!saved) {
+      renderCookieBanner();
+    } else if (saved === 'all') {
+      recordPageViewIfAllowed();
+    }
+    document.querySelectorAll('[data-open-cookies]').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        renderCookieBanner();
+      });
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     12. VALIDATED FORMS WITH ANTI-SPAM HONEYPOT
+     -------------------------------------------------------------------------- */
+  function initValidatedForms() {
+    document.querySelectorAll('form[data-ms-form]').forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var kind = form.getAttribute('data-ms-form');
+        var statusEl = form.querySelector('[data-ms-status]');
+        var submitBtn = form.querySelector('button[type="submit"]');
+        var fd = new FormData(form);
+        var payload = {};
+        fd.forEach(function (val, key) { payload[key] = String(val).trim(); });
+
+        if (!payload.email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) {
+          if (statusEl) {
+            statusEl.textContent = 'Veuillez saisir une adresse e-mail valide.';
+            statusEl.style.color = '#b91c1c';
+          }
+          return;
+        }
+        if (kind === 'contact' && (!payload.name || payload.name.length < 2 || !payload.message || payload.message.length < 10)) {
+          if (statusEl) {
+            statusEl.textContent = 'Veuillez renseigner votre nom (2+ caractères) et un message d\u2019au moins 10 caractères.';
+            statusEl.style.color = '#b91c1c';
+          }
+          return;
+        }
+
+        var endpoint = kind === 'newsletter' ? '/api/newsletter' : '/api/contact';
+        if (submitBtn) submitBtn.disabled = true;
+        if (statusEl) {
+          statusEl.textContent = 'Envoi sécurisé en cours...';
+          statusEl.style.color = '#334155';
+        }
+
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+          .then(function (res) {
+            if (!res.ok) {
+              if (statusEl) {
+                statusEl.textContent = (res.data && res.data.error) || 'Une erreur est survenue.';
+                statusEl.style.color = '#b91c1c';
+              }
+              return;
+            }
+            form.reset();
+            if (statusEl) {
+              statusEl.textContent = (res.data && res.data.message) || 'Envoyé avec succès !';
+              statusEl.style.color = '#15803d';
+            }
+          })
+          .catch(function () {
+            if (statusEl) {
+              statusEl.textContent = 'Connexion momentanément indisponible. Vous pouvez nous joindre sur WhatsApp.';
+              statusEl.style.color = '#b91c1c';
+            }
+          })
+          .finally(function () {
+            if (submitBtn) submitBtn.disabled = false;
+          });
+      });
+    });
+  }
+
+  /* --------------------------------------------------------------------------
      INIT ON DOM READY
      -------------------------------------------------------------------------- */
   document.addEventListener('DOMContentLoaded', function () {
@@ -411,5 +545,7 @@
     initLazyLoading();
     initFilterTabs();
     initSocialSharing();
+    initCookieConsent();
+    initValidatedForms();
   });
 })();
